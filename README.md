@@ -1,5 +1,7 @@
 # Tic-Tac-Square
 
+🎮 **Gioca online (GitHub Pages):** https://andreacomito.github.io/tic-tac-square/
+
 Esplorazione di **Computational Game Design** e **web app giocabile** per **Tic-Tac-Square**: una famiglia di varianti di Tris (Tic-Tac-Toe) che introducono una pedina neutra — il **quadrato (`□`)** — con l'obiettivo di:
 1. **Superare il pareggio forzato** del Tris classico;
 2. Garantire **simmetria totale tra X e O** (nessun vantaggio pratico per il primo o secondo giocatore, e pari divertimento/accesso ai quadrati per entrambi);
