@@ -327,11 +327,14 @@ def train_selfplay_rl(
                 target = (1.0 - lam) * v_boot + lam * (next_val_x * mover_t)
             next_val_x = target * mover_t
 
-            # Add original + 1 random D4 symmetry per step for fast 2x augmentation
+            # Add original + 1 valid symmetry per step for fast 2x augmentation
             replay_x.append(encode_state(s_t, mover_t))
             replay_y.append(float(target))
-            perm = perms[rng.randrange(len(perms))]
-            sym_board = [s_t.board[p] for p in perm]
+            if rules.gravity:
+                sym_board = [s_t.board[r * n + (n - 1 - c)] for r in range(n) for c in range(n)]
+            else:
+                perm = perms[rng.randrange(len(perms))]
+                sym_board = [s_t.board[p] for p in perm]
             replay_x.append(encode_state(s_t, mover_t, board_override=sym_board))
             replay_y.append(float(target))
 

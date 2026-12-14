@@ -244,8 +244,19 @@ export function chooseAIMove(state, difficulty = "hard") {
     return { move: bestMoves[Math.floor(Math.random() * bestMoves.length)], score: bestVal };
   }
 
-  let depth = difficulty === "medium" ? 2 : n === 3 ? 5 : n === 4 ? 3 : 2;
-  const nodeLimit = difficulty === "medium" ? 8000 : 35000;
+  let depth =
+    difficulty === "medium"
+      ? 2
+      : n === 3
+        ? 5
+        : state.rules.gravity
+          ? n === 4
+            ? 5
+            : 4
+          : n === 4
+            ? 3
+            : 2;
+  const nodeLimit = difficulty === "medium" ? 8000 : 42000;
   const tt = new Map();
   const budget = { nodes: 0, limit: nodeLimit };
   const ordered = orderMoves(state, moves);

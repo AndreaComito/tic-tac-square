@@ -160,6 +160,37 @@ def test_cooldown_and_cadence():
     assert all(m[0] == MOVE_SQUARE for m in legal_moves(st))  # ply 3 forced square!
 
 
+def test_gravity_and_opening_square():
+    v_grav = get_variant_map()["r3_grav_5x5k4_p2_wild"]
+    st = new_game(v_grav)
+    moves = legal_moves(st)
+    # 5 columns x 2 (own or square) = 10 moves, all on bottom row (indices 20..24)
+    assert len(moves) == 10
+    assert {m[1] for m in moves} == {20, 21, 22, 23, 24}
+    st = apply_move(st, (MOVE_OWN, 22))
+    # Now column 2 playable cell rises to row 3 (index 17)
+    own_cells = {m[1] for m in legal_moves(st) if m[0] == MOVE_OWN}
+    assert own_cells == {20, 21, 17, 23, 24}
+
+    v_open = get_variant_map()["r3_open_5x5k4_p2_box_opp_wild_nowin"]
+    st2 = new_game(v_open)
+    moves2 = legal_moves(st2)
+    # Move 1 must be a neutral square on any empty cell, does NOT spend personal pool
+    assert len(moves2) == 25
+    assert all(m[0] == MOVE_SQUARE for m in moves2)
+    st2 = apply_move(st2, (MOVE_SQUARE, 12))
+    assert st2.board[12] == SQUARE
+    assert st2.squares_x_left == 2 and st2.squares_o_left == 2
+
+
+def test_symmetric_agency_flag():
+    vmap = get_variant_map()
+    assert vmap["4x4k4_cadence3_wild"].is_symmetric_agency is True
+    assert vmap["r2_4x4k4_cadence4_over_wild_single"].is_symmetric_agency is False
+    assert vmap["r2_5x5k4_asym_1_2_box_opp_wild_nowin"].is_symmetric_agency is False
+    assert vmap["r3_grav_5x5k4_p2_wild"].is_symmetric_agency is True
+
+
 def test_random_playouts_all_variants():
     """Smoke-test every variant in the catalog with random playouts."""
     rng = random.Random(42)

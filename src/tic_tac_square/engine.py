@@ -135,16 +135,43 @@ def new_game(rules: GameRules, rng: random.Random | None = None) -> GameState:
     return state
 
 
+def _empty_playable_cells(state: GameState) -> list[int]:
+    """Return playable empty cells (lowest empty per column if gravity=True, else all empty)."""
+    board = state.board
+    if not state.rules.gravity:
+        return [i for i, v in enumerate(board) if v == EMPTY]
+    n = state.rules.board_size
+    out: list[int] = []
+    for c in range(n):
+        for r in range(n - 1, -1, -1):
+            idx = r * n + c
+            if board[idx] == EMPTY:
+                out.append(idx)
+                break
+    return out
+
+
 def _square_candidate_cells(state: GameState) -> list[int]:
     """Cells where a square could geometrically be placed before no_win check."""
+    if state.rules.first_move_is_square and state.plies == 0:
+        return _empty_playable_cells(state)
+
     placement = state.rules.square_placement
     board = state.board
     opp = -state.current_player
     if placement == "empty_only":
-        return [i for i, v in enumerate(board) if v == EMPTY]
+        return _empty_playable_cells(state)
     if placement == "overwrite_any":
+        if state.rules.gravity:
+            empties = _empty_playable_cells(state)
+            occ = [i for i, v in enumerate(board) if v == PLAYER_X or v == PLAYER_O]
+            return empties + occ
         return [i for i, v in enumerate(board) if v != SQUARE]
     if placement == "overwrite_opponent":
+        if state.rules.gravity:
+            empties = _empty_playable_cells(state)
+            occ = [i for i, v in enumerate(board) if v == opp]
+            return empties + occ
         return [i for i, v in enumerate(board) if v == EMPTY or v == opp]
     if placement == "overwrite_piece_only":
         return [i for i, v in enumerate(board) if v == PLAYER_X or v == PLAYER_O]
@@ -156,6 +183,8 @@ def _square_candidate_cells(state: GameState) -> list[int]:
 def _can_attempt_square(state: GameState) -> tuple[bool, bool]:
     """Return (can_play_square, must_play_square) ignoring cell availability."""
     rules = state.rules
+    if rules.first_move_is_square and state.plies == 0:
+        return (True, True)
     if rules.square_role == "none" or rules.square_mode == "none":
         return (False, False)
     if rules.no_square_first_move and state.plies == 0:
@@ -327,8 +356,8 @@ def legal_moves(state: GameState) -> list[Move]:
     if must_sq and sq_moves:
         return sq_moves
 
-    # Own-piece moves (always on empty cells)
-    own_moves = [(MOVE_OWN, i) for i, v in enumerate(state.board) if v == EMPTY]
+    # Own-piece moves (respecting gravity if enabled)
+    own_moves = [(MOVE_OWN, i) for i in _empty_playable_cells(state)]
     moves.extend(own_moves)
     moves.extend(sq_moves)
     return moves
@@ -350,19 +379,21 @@ def apply_move(
         nxt.board[cell] = mover
         nxt.last_move_was_square = False
     else:
+        is_opening_seed = rules.first_move_is_square and nxt.plies == 0
         was_occupied = nxt.board[cell] in (PLAYER_X, PLAYER_O)
         nxt.board[cell] = SQUARE
-        nxt.last_move_was_square = True
+        nxt.last_move_was_square = not is_opening_seed
         nxt.squares_played += 1
         if was_occupied:
             nxt.overwrites_played += 1
-        if rules.square_mode == "personal_pool":
-            if mover == PLAYER_X:
-                nxt.squares_x_left -= 1
-            else:
-                nxt.squares_o_left -= 1
-        elif rules.square_mode == "shared_pool":
-            nxt.shared_squares_left -= 1
+        if not is_opening_seed:
+            if rules.square_mode == "personal_pool":
+                if mover == PLAYER_X:
+                    nxt.squares_x_left -= 1
+                else:
+                    nxt.squares_o_left -= 1
+            elif rules.square_mode == "shared_pool":
+                nxt.shared_squares_left -= 1
 
     nxt.plies += 1
     nxt.forced_piece = None

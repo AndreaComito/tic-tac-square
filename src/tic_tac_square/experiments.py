@@ -339,14 +339,17 @@ def run_all_experiments(output_dir: Path | None = None) -> dict:
             f"skill={r.strong_vs_tactical*100:4.1f}% exact={r.exact_verdict}"
         )
 
-    # Select top 10 novel variants + 4 reference/prototypes for deep MCTS verification
-    top_novel = [r.variant_id for r in reports if r.category not in ("baseline", "user_prototype")][:10]
+    # Select top 12 symmetric novel variants + 4 reference/prototypes for deep MCTS verification
+    top_novel = [
+        r.variant_id
+        for r in reports
+        if r.category not in ("baseline", "user_prototype") and r.is_symmetric_agency
+    ][:12]
     ref_ids = [
         "classic_3x3",
-        "proto_3x3_d6_wild",
+        "r3_grav_5x5k4_classic",
         "proto_4x4k4_d6_wild",
         "proto_4x4k3_d6_wall",
-        "proto_4x4k3_eraser",
     ]
     mcts_ids = list(dict.fromkeys(top_novel + ref_ids))
 

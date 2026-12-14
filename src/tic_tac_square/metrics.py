@@ -151,6 +151,9 @@ class VariantReport:
     square_role: str
     square_placement: str
     square_mode: str
+    is_symmetric_agency: bool
+    gravity: bool
+    first_move_is_square: bool
     pen_and_paper_score: float
     exact_verdict: str
     exact_value_x: float | None
@@ -233,16 +236,22 @@ def compute_scores(
     # 7. Pen & paper simplicity
     simplicity = rules.pen_and_paper_score()
 
-    # Weighted composite (scaled 0..100)
+    # Weighted composite (scaled 0..100) — emphasizes Chess-like balance & skill over raw zero-draw
+    # Moderate draws (<= 25%) are lightly forgiven like Chess; high balance + high skill rewarded strongly.
+    chess_decisiveness = _clamp((1.0 - weighted_draw) / 0.80)
     composite = (
-        0.24 * decisiveness
-        + 0.22 * balance
-        + 0.19 * skill
-        + 0.11 * drama
-        + 0.09 * sq_eng
-        + 0.05 * pacing
-        + 0.10 * simplicity
+        0.20 * chess_decisiveness
+        + 0.27 * balance
+        + 0.22 * skill
+        + 0.10 * drama
+        + 0.08 * sq_eng
+        + 0.04 * pacing
+        + 0.09 * simplicity
     )
+
+    # Symmetry agency penalty: both X and O should have equal fun & access to squares!
+    if not rules.is_symmetric_agency:
+        composite -= 0.14
 
     # Solved-game penalty: a completely solved forced draw or forced 1st/2nd player win
     # defeats the primary design goal of escaping classic solved Tris.
@@ -276,14 +285,16 @@ def evaluate_variant_screening(rules: GameRules, seed: int = 1000) -> VariantRep
     else:
         exact = solve_variant_exact(rules, max_nodes=30_000, max_depth=6)
 
-    # Depth calibrated to branching factor; evaluate_state includes immediate-win check
+    # Depth calibrated to branching factor; gravity has small branching factor (4-5 cols)
     if rules.board_size == 3:
         ab_depth = 4
+    elif rules.gravity:
+        ab_depth = 4 if rules.board_size == 4 else 3
     elif rules.board_size == 4:
         ab_depth = 3
     else:
         ab_depth = 2
-    n_strong = 48 if rules.board_size <= 4 else 32
+    n_strong = 48 if (rules.board_size <= 4 or rules.gravity) else 32
     n_tact = 60
     n_skill = 36
 
@@ -313,6 +324,9 @@ def evaluate_variant_screening(rules: GameRules, seed: int = 1000) -> VariantRep
         square_role=rules.square_role,
         square_placement=rules.square_placement,
         square_mode=rules.square_mode,
+        is_symmetric_agency=rules.is_symmetric_agency,
+        gravity=rules.gravity,
+        first_move_is_square=rules.first_move_is_square,
         pen_and_paper_score=rules.pen_and_paper_score(),
         exact_verdict=exact.verdict,
         exact_value_x=exact.game_value_x,

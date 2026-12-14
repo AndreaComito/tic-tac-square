@@ -1,6 +1,7 @@
 /**
  * Tic-Tac-Square JavaScript Game Engine
- * Exact 1:1 mirror of src/tic_tac_square/engine.py + UI metadata (boxedUnder, winningLine).
+ * Exact 1:1 mirror of src/tic_tac_square/engine.py (including gravity,
+ * first_move_is_square, custom startingPlayer, boxedUnder, and winningLine).
  */
 
 export const EMPTY = 0;
@@ -61,7 +62,7 @@ export function isStochastic(rules) {
   return rules.square_mode === "die_forced" && rules.forced_prob > 0 && rules.forced_prob < 1;
 }
 
-export function newGame(rules, resolveRoll = true) {
+export function newGame(rules, resolveRoll = true, startingPlayer = PLAYER_X) {
   const n = rules.board_size;
   const board = new Array(n * n).fill(EMPTY);
   const boxedUnder = new Array(n * n).fill(EMPTY);
@@ -72,16 +73,17 @@ export function newGame(rules, resolveRoll = true) {
     rules,
     board,
     boxedUnder,
-    currentPlayer: PLAYER_X,
+    currentPlayer: startingPlayer,
+    startingPlayer,
     squaresXLeft: rules.squares_x || 0,
     squaresOLeft: rules.squares_o || 0,
     sharedSquaresLeft: rules.shared_squares || 0,
     lastMoveWasSquare: false,
     plies: 0,
-    winner: null, // null = ongoing, 1 = X, -1 = O, 0 = draw
+    winner: null,
     winningLine: null,
-    forcedPiece: null, // null | MOVE_OWN | MOVE_SQUARE
-    lastRoll: null, // e.g. 1..6 for die_forced UI display
+    forcedPiece: null,
+    lastRoll: null,
     squaresPlayed: 0,
     overwritesPlayed: 0,
     clearsTriggered: 0,
@@ -100,6 +102,7 @@ export function cloneState(s) {
     board: s.board.slice(),
     boxedUnder: s.boxedUnder.slice(),
     currentPlayer: s.currentPlayer,
+    startingPlayer: s.startingPlayer,
     squaresXLeft: s.squaresXLeft,
     squaresOLeft: s.squaresOLeft,
     sharedSquaresLeft: s.sharedSquaresLeft,
@@ -129,24 +132,82 @@ export function stateKey(s) {
   return `${s.board.join("")}|${s.currentPlayer}|${pool}${plyPart}`;
 }
 
-export function squareCandidateCells(state) {
-  const placement = state.rules.square_placement;
+export function gravityLandingCell(board, n, col) {
+  for (let r = n - 1; r >= 0; r--) {
+    const idx = r * n + col;
+    if (board[idx] === EMPTY) return idx;
+  }
+  return -1;
+}
+
+export function emptyPlayableCells(state) {
   const board = state.board;
-  const opp = -state.currentPlayer;
+  if (!state.rules.gravity) {
+    const out = [];
+    for (let i = 0; i < board.length; i++) if (board[i] === EMPTY) out.push(i);
+    return out;
+  }
+  const n = state.rules.board_size;
   const out = [];
-  for (let i = 0; i < board.length; i++) {
-    const v = board[i];
-    if (placement === "empty_only" && v === EMPTY) out.push(i);
-    else if (placement === "overwrite_any" && v !== SQUARE) out.push(i);
-    else if (placement === "overwrite_opponent" && (v === EMPTY || v === opp)) out.push(i);
-    else if (placement === "overwrite_piece_only" && (v === PLAYER_X || v === PLAYER_O)) out.push(i);
-    else if (placement === "overwrite_opponent_only" && v === opp) out.push(i);
+  for (let c = 0; c < n; c++) {
+    const idx = gravityLandingCell(board, n, c);
+    if (idx !== -1) out.push(idx);
   }
   return out;
 }
 
+export function squareCandidateCells(state) {
+  if (state.rules.first_move_is_square && state.plies === 0) {
+    return emptyPlayableCells(state);
+  }
+  const placement = state.rules.square_placement;
+  const board = state.board;
+  const opp = -state.currentPlayer;
+
+  if (placement === "empty_only") return emptyPlayableCells(state);
+
+  if (placement === "overwrite_any") {
+    if (state.rules.gravity) {
+      const out = emptyPlayableCells(state);
+      for (let i = 0; i < board.length; i++) {
+        if (board[i] === PLAYER_X || board[i] === PLAYER_O) out.push(i);
+      }
+      return out;
+    }
+    const out = [];
+    for (let i = 0; i < board.length; i++) if (board[i] !== SQUARE) out.push(i);
+    return out;
+  }
+
+  if (placement === "overwrite_opponent") {
+    if (state.rules.gravity) {
+      const out = emptyPlayableCells(state);
+      for (let i = 0; i < board.length; i++) if (board[i] === opp) out.push(i);
+      return out;
+    }
+    const out = [];
+    for (let i = 0; i < board.length; i++) if (board[i] === EMPTY || board[i] === opp) out.push(i);
+    return out;
+  }
+
+  if (placement === "overwrite_piece_only") {
+    const out = [];
+    for (let i = 0; i < board.length; i++) if (board[i] === PLAYER_X || board[i] === PLAYER_O) out.push(i);
+    return out;
+  }
+
+  if (placement === "overwrite_opponent_only") {
+    const out = [];
+    for (let i = 0; i < board.length; i++) if (board[i] === opp) out.push(i);
+    return out;
+  }
+
+  return [];
+}
+
 export function canAttemptSquare(state) {
   const rules = state.rules;
+  if (rules.first_move_is_square && state.plies === 0) return [true, true];
   if (rules.square_role === "none" || rules.square_mode === "none") return [false, false];
   if (rules.no_square_first_move && state.plies === 0) return [false, false];
 
@@ -205,9 +266,7 @@ export function resolveChance(state) {
 
 function lineMatchesPlayer(board, line, player, role) {
   if (role === "none" || role === "wall" || role === "line_clear") {
-    for (const idx of line) {
-      if (board[idx] !== player) return false;
-    }
+    for (const idx of line) if (board[idx] !== player) return false;
     return true;
   }
   if (role === "wildcard_single") {
@@ -323,9 +382,7 @@ export function legalMoves(state) {
   if (mustSq && sqMoves.length > 0) return sqMoves;
 
   const moves = [];
-  for (let i = 0; i < state.board.length; i++) {
-    if (state.board[i] === EMPTY) moves.push([MOVE_OWN, i]);
-  }
+  for (const idx of emptyPlayableCells(state)) moves.push([MOVE_OWN, idx]);
   for (const m of sqMoves) moves.push(m);
   return moves;
 }
@@ -341,19 +398,22 @@ export function applyMove(state, move, resolveRoll = true) {
     nxt.board[cell] = mover;
     nxt.lastMoveWasSquare = false;
   } else {
+    const isOpeningSeed = Boolean(rules.first_move_is_square) && nxt.plies === 0;
     const prev = nxt.board[cell];
     if (prev === PLAYER_X || prev === PLAYER_O) {
       nxt.boxedUnder[cell] = prev;
       nxt.overwritesPlayed++;
     }
     nxt.board[cell] = SQUARE;
-    nxt.lastMoveWasSquare = true;
+    nxt.lastMoveWasSquare = !isOpeningSeed;
     nxt.squaresPlayed++;
-    if (rules.square_mode === "personal_pool") {
-      if (mover === PLAYER_X) nxt.squaresXLeft--;
-      else nxt.squaresOLeft--;
-    } else if (rules.square_mode === "shared_pool") {
-      nxt.sharedSquaresLeft--;
+    if (!isOpeningSeed) {
+      if (rules.square_mode === "personal_pool") {
+        if (mover === PLAYER_X) nxt.squaresXLeft--;
+        else nxt.squaresOLeft--;
+      } else if (rules.square_mode === "shared_pool") {
+        nxt.sharedSquaresLeft--;
+      }
     }
   }
 

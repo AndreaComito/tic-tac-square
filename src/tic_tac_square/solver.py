@@ -42,8 +42,13 @@ def _d4_permutations(n: int) -> tuple[tuple[int, ...], ...]:
     return tuple(perms)
 
 
-def canonical_board_tuple(board: list[int], n: int) -> tuple[int, ...]:
-    """Return lexicographically minimal D4-equivalent board tuple."""
+def canonical_board_tuple(board: list[int], n: int, gravity: bool = False) -> tuple[int, ...]:
+    """Return lexicographically minimal symmetry-equivalent board tuple."""
+    if gravity:
+        # Only horizontal mirror preserves gravity
+        ident = tuple(board)
+        flipped = tuple(board[r * n + (n - 1 - c)] for r in range(n) for c in range(n))
+        return ident if ident <= flipped else flipped
     best: tuple[int, ...] | None = None
     for perm in _d4_permutations(n):
         cand = tuple(board[i] for i in perm)
@@ -53,8 +58,8 @@ def canonical_board_tuple(board: list[int], n: int) -> tuple[int, ...]:
 
 
 def canonical_state_key(state: GameState) -> tuple:
-    """D4-invariant state key for exact transposition tables."""
-    c_board = canonical_board_tuple(state.board, state.rules.board_size)
+    """Symmetry-invariant state key for exact transposition tables."""
+    c_board = canonical_board_tuple(state.board, state.rules.board_size, gravity=state.rules.gravity)
     mode = state.rules.square_mode
     if mode == "personal_pool":
         pool_key = (state.squares_x_left, state.squares_o_left)
