@@ -49,13 +49,17 @@ def generate_charts(
     charts_dir.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update(
         {
-            "figure.facecolor": "#FAF7F2",
-            "axes.facecolor": "#FFFDF9",
-            "axes.edgecolor": "#C8BFA8",
+            "figure.facecolor": "#FFFFFF",
+            "axes.facecolor": "#FFFFFF",
+            "axes.edgecolor": "#E2E8F0",
             "axes.grid": True,
-            "grid.color": "#E6DFD1",
+            "grid.color": "#EEF2F6",
             "grid.linestyle": "--",
-            "grid.alpha": 0.7,
+            "grid.alpha": 0.9,
+            "text.color": "#0F172A",
+            "axes.labelcolor": "#334155",
+            "xtick.color": "#475569",
+            "ytick.color": "#475569",
             "font.size": 10,
         }
     )
@@ -79,15 +83,15 @@ def generate_charts(
     colors = []
     for r in subset:
         if r.category == "baseline":
-            colors.append("#8E8A82")
+            colors.append("#94A3B8")
         elif r.category == "user_prototype":
-            colors.append("#D97757")
+            colors.append("#E14B32")
         else:
-            colors.append("#2B6CB0")
+            colors.append("#2563EB")
 
     labels = [r.name for r in subset]
     vals = [r.overall_score for r in subset]
-    bars = ax.barh(labels, vals, color=colors, edgecolor="#2D2A26", linewidth=0.6)
+    bars = ax.barh(labels, vals, color=colors, edgecolor="#0F172A", linewidth=0.5)
     for bar, v in zip(bars, vals):
         ax.text(v + 0.8, bar.get_y() + bar.get_height() / 2, f"{v:.1f}", va="center", fontsize=8.5)
     ax.set_xlim(0, 100)
@@ -96,15 +100,17 @@ def generate_charts(
     from matplotlib.patches import Patch
     ax.legend(
         handles=[
-            Patch(facecolor="#2B6CB0", label="Nuove varianti esplorate"),
-            Patch(facecolor="#D97757", label="Prototipi iniziali (dado / gomma / 3×3)"),
-            Patch(facecolor="#8E8A82", label="Baseline Tris classico"),
+            Patch(facecolor="#2563EB", label="Nuove varianti esplorate"),
+            Patch(facecolor="#E14B32", label="Prototipi iniziali (dado / gomma / 3×3)"),
+            Patch(facecolor="#94A3B8", label="Baseline Tris classico"),
         ],
         loc="lower right",
         frameon=True,
+        facecolor="#FFFFFF",
+        edgecolor="#E2E8F0",
     )
     plt.tight_layout()
-    plt.savefig(charts_dir / "ranking_overview.png", dpi=160)
+    plt.savefig(charts_dir / "ranking_overview.png", dpi=160, facecolor="#FFFFFF")
     plt.close(fig)
 
     # 2. Design Space Map: Draw Rate vs Balance (color = Skill Score, marker = category)
@@ -147,7 +153,7 @@ def generate_charts(
     ax.set_xlim(-3, 105)
     ax.set_ylim(-3, 105)
     plt.tight_layout()
-    plt.savefig(charts_dir / "design_space_map.png", dpi=160)
+    plt.savefig(charts_dir / "design_space_map.png", dpi=160, facecolor="#FFFFFF")
     plt.close(fig)
 
     # 3. MCTS Verification Bar Chart (X win / Draw / O win stacked bars for finalists + prototypes)
@@ -159,18 +165,18 @@ def generate_charts(
         o_w = [m["mcts_selfplay"]["o_win_rate"] * 100 for m in mcts_results]
         y = np.arange(len(names))
 
-        ax.barh(y, x_w, color="#C53030", alpha=0.85, label="Vittorie X (%)")
-        ax.barh(y, dr, left=x_w, color="#A0AEC0", alpha=0.85, label="Pareggi (%)")
-        ax.barh(y, o_w, left=np.array(x_w) + np.array(dr), color="#2B6CB0", alpha=0.85, label="Vittorie O (%)")
-        ax.axvline(50, color="#2D3748", linestyle=":", linewidth=1.2)
+        ax.barh(y, x_w, color="#E14B32", alpha=0.9, label="Vittorie X (%)")
+        ax.barh(y, dr, left=x_w, color="#CBD5E1", alpha=0.95, label="Pareggi (%)")
+        ax.barh(y, o_w, left=np.array(x_w) + np.array(dr), color="#2563EB", alpha=0.9, label="Vittorie O (%)")
+        ax.axvline(50, color="#0F172A", linestyle=":", linewidth=1.2)
         ax.set_yticks(y)
         ax.set_yticklabels(names, fontsize=8.5)
         ax.invert_yaxis()
         ax.set_xlabel("Distribuzione Esiti MCTS vs MCTS (%)")
         ax.set_title("Verifica MCTS-UCT: Bilanciamento ed Eliminazione del Pareggio", fontweight="bold", fontsize=11)
-        ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.18), ncol=3)
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.18), ncol=3, facecolor="#FFFFFF", edgecolor="#E2E8F0")
         plt.tight_layout()
-        plt.savefig(charts_dir / "mcts_verification.png", dpi=160, bbox_inches="tight")
+        plt.savefig(charts_dir / "mcts_verification.png", dpi=160, bbox_inches="tight", facecolor="#FFFFFF")
         plt.close(fig)
 
     # 4. RL Self-Play Learning Curves
@@ -194,10 +200,10 @@ def generate_charts(
         ax2.set_xlabel("Episodi di Self-Play")
         ax2.set_ylabel("Punteggio (%)")
         ax2.set_ylim(20, 100)
-        ax2.legend(fontsize=7.5, loc="lower right")
+        ax2.legend(fontsize=7.5, loc="lower right", facecolor="#FFFFFF", edgecolor="#E2E8F0")
         plt.suptitle("Apprendimento per Rinforzo (Rete Neurale Value + D4 Augmentation)", fontweight="bold")
         plt.tight_layout()
-        plt.savefig(charts_dir / "rl_learning_curves.png", dpi=160)
+        plt.savefig(charts_dir / "rl_learning_curves.png", dpi=160, facecolor="#FFFFFF")
         plt.close(fig)
 
 

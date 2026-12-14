@@ -155,21 +155,31 @@
           <!-- Contextual Notice (forced □, die roll, win banner) -->
           <div id="notice-bar" class="notice-bar hidden"></div>
 
-          <!-- Piece Switcher (Own mark vs Neutral □) -->
-          <div id="piece-switch" class="piece-switch">
-            <button id="btn-own" class="switch-opt active" type="button">
-              <span id="own-sym" class="sw-sym c-x">✕</span>
-              <span id="own-txt">Piazza X</span>
-            </button>
-            <button id="btn-sq" class="switch-opt" type="button">
-              <span class="sw-sym c-sq">□</span>
-              <span id="sq-txt">Disegna □</span>
-            </button>
+          <!-- Piece Switcher (Own mark vs Neutral □) + optional 3D/2D view toggle for Gravity -->
+          <div class="controls-row">
+            <div id="piece-switch" class="piece-switch">
+              <button id="btn-own" class="switch-opt active" type="button">
+                <span id="own-sym" class="sw-sym c-x">✕</span>
+                <span id="own-txt">Piazza X</span>
+              </button>
+              <button id="btn-sq" class="switch-opt" type="button">
+                <span class="sw-sym c-sq">□</span>
+                <span id="sq-txt">Disegna □</span>
+              </button>
+            </div>
+            <div id="view-toggle" class="seg view-seg hidden" title="Vista 3D Forza 4 o 2D">
+              <button type="button" class="seg-btn active" data-view="3d">3D</button>
+              <button type="button" class="seg-btn" data-view="2d">2D</button>
+            </div>
           </div>
 
-          <!-- Perfectly Square Board Grid -->
+          <!-- Board Stage (2D Grid or 3D Three.js Connect-4) -->
           <div class="board-stage">
             <div id="board" class="board" role="grid" aria-label="Scacchiera Tic-Tac-Square"></div>
+            <div id="board-3d-wrap" class="board-3d-wrap hidden">
+              <div id="board-3d" class="board-3d" aria-label="Scacchiera 3D Forza 4"></div>
+              <span class="hint-3d">Clicca una colonna per far cadere · Trascina per ruotare</span>
+            </div>
           </div>
 
           <!-- Subtle 4px Evaluation Hairline -->

@@ -14,6 +14,7 @@ import {
   newGame,
 } from "./engine.js";
 import { chooseAIMove, evaluatePositionForX } from "./ai.js";
+import { GravityBoard3D } from "./board3d.js";
 
 // Curated Top 5 100% Symmetric Winners (both X and O have equal agency with □)
 const FEATURED_SYMMETRIC = [
@@ -47,9 +48,15 @@ let history = [];
 let selectedPiece = MOVE_OWN;
 let hintMove = null;
 let aiTimer = null;
+let prefer3DForGravity = true;
+let board3D = null;
+let board3DFailed = false;
 
 // DOM elements
 const elBoard = document.getElementById("board");
+const elBoard3DWrap = document.getElementById("board-3d-wrap");
+const elBoard3D = document.getElementById("board-3d");
+const elViewToggle = document.getElementById("view-toggle");
 const elVariantPills = document.getElementById("variant-pills");
 const elVariantSelect = document.getElementById("variant-select");
 const elRuleSummaryLine = document.getElementById("rule-summary-line");
@@ -347,6 +354,69 @@ function renderAll() {
     elBtnSq.classList.toggle("sq-active", selectedPiece === MOVE_SQUARE && !elBtnSq.disabled);
   }
 
+  // Toggle 3D Three.js Forza-4 view vs 2D grid
+  const use3D = Boolean(r.gravity) && prefer3DForGravity && !board3DFailed;
+  elViewToggle.classList.toggle("hidden", !r.gravity || board3DFailed);
+  elViewToggle.querySelectorAll(".seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === (use3D ? "3d" : "2d"));
+  });
+
+  if (use3D) {
+    elBoard.classList.add("hidden");
+    elBoard3DWrap.classList.remove("hidden");
+    ensureBoard3DAndSync({
+      state: s,
+      humanCanAct,
+      selectedPiece,
+      ownMoves,
+      sqMoves,
+      hintMove,
+    });
+  } else {
+    elBoard3DWrap.classList.add("hidden");
+    elBoard.classList.remove("hidden");
+    renderBoard2D(s, r, n, humanCanAct, ownMoves, sqMoves);
+  }
+
+  // Eval bar
+  const ev = evaluatePositionForX(s);
+  elEvalFill.style.width = `${Math.round(((ev + 1) / 2) * 100)}%`;
+  elEvalNum.textContent = (ev >= 0 ? "+" : "") + ev.toFixed(2);
+
+  // Action buttons
+  document.getElementById("btn-undo").disabled = history.length === 0;
+  document.getElementById("btn-hint").disabled = s.winner !== null || !humanCanAct;
+}
+
+function ensureBoard3DAndSync(ctx) {
+  if (!board3D) {
+    board3D = new GravityBoard3D(elBoard3D, (mv) => handleHumanMove(mv));
+  }
+  if (board3D.ready) {
+    board3D._onResize();
+    board3D.syncState(ctx);
+  } else {
+    board3D
+      .init()
+      .then((ok) => {
+        if (!ok) {
+          board3DFailed = true;
+          renderAll();
+          return;
+        }
+        board3D._onResize();
+        // Re-sync with latest live state in case something changed while loading Three.js
+        renderAll();
+      })
+      .catch((err) => {
+        console.warn("3D view unavailable, falling back to 2D:", err);
+        board3DFailed = true;
+        renderAll();
+      });
+  }
+}
+
+function renderBoard2D(s, r, n, humanCanAct, ownMoves, sqMoves) {
   // Render Board Grid (strictly equal square tracks!)
   elBoard.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   elBoard.style.gridTemplateRows = `repeat(${n}, minmax(0, 1fr))`;
@@ -433,15 +503,6 @@ function renderAll() {
     cellEls.push(cell);
     elBoard.appendChild(cell);
   }
-
-  // Eval bar
-  const ev = evaluatePositionForX(s);
-  elEvalFill.style.width = `${Math.round(((ev + 1) / 2) * 100)}%`;
-  elEvalNum.textContent = (ev >= 0 ? "+" : "") + ev.toFixed(2);
-
-  // Action buttons
-  document.getElementById("btn-undo").disabled = history.length === 0;
-  document.getElementById("btn-hint").disabled = s.winner !== null || !humanCanAct;
 }
 
 function handleHumanMove(move) {
@@ -665,6 +726,13 @@ function wireEvents() {
   elBtnSq.addEventListener("click", () => {
     selectedPiece = MOVE_SQUARE;
     renderAll();
+  });
+
+  elViewToggle.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      prefer3DForGravity = btn.dataset.view === "3d";
+      renderAll();
+    });
   });
 
   document.getElementById("btn-restart").addEventListener("click", () => startNewGame(currentRules));

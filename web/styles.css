@@ -442,8 +442,15 @@ body {
   border-color: var(--border-strong);
 }
 
-/* Piece Switcher */
+/* Piece Switcher + 3D/2D Toggle */
+.controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .piece-switch {
+  flex: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
@@ -451,6 +458,17 @@ body {
   padding: 4px;
   border-radius: 12px;
   border: 1px solid var(--border);
+}
+
+.view-seg {
+  padding: 4px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+
+.view-seg .seg-btn {
+  padding: 8px 11px;
+  font-size: 12.5px;
 }
 
 .switch-opt {
@@ -509,6 +527,35 @@ body {
   border-radius: 16px;
   background: var(--surface-sub);
   border: 1px solid var(--border);
+}
+
+.board-3d-wrap {
+  width: min(100%, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.board-3d {
+  width: 100%;
+  aspect-ratio: 1 / 0.94;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  position: relative;
+}
+
+.board-3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.hint-3d {
+  font-size: 11.5px;
+  color: var(--ink-muted);
 }
 
 .cell {
@@ -590,18 +637,29 @@ body {
   border-color: var(--win-border) !important;
 }
 
-.cell svg {
-  width: 68%;
-  height: 68%;
+.cell > svg {
+  width: 70%;
+  height: 70%;
   display: block;
+  position: relative;
+  z-index: 2;
 }
 
 .under-mark {
   position: absolute;
-  width: 48%;
-  height: 48%;
-  opacity: 0.24;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.28;
   pointer-events: none;
+  z-index: 1;
+}
+
+.under-mark svg {
+  width: 40%;
+  height: 40%;
+  display: block;
 }
 
 .mark-pop {
