@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic-Tac-Square · Gioco &amp; Laboratorio Computazionale</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-glyph" aria-hidden="true">
+        <span class="g-x">✕</span><span class="g-o">○</span><span class="g-sq">□</span>
+      </div>
+      <div>
+        <h1>Tic-Tac-Square</h1>
+        <p class="subtitle">Tris con pedina neutra □ · Carta, penna &amp; Computational Game Design</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="play" role="tab" aria-selected="true">Gioca</button>
+      <button class="tab-btn" data-tab="research" role="tab" aria-selected="false">Ricerca &amp; 67 Varianti</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: PLAY ==================== -->
+    <section id="tab-play" class="tab-panel active">
+      <div class="play-layout">
+        <!-- BOARD COLUMN -->
+        <div class="board-column">
+          <div class="paper-card board-card">
+            <div class="status-bar">
+              <div id="turn-badge" class="turn-badge">Turno di X</div>
+              <div id="meta-badge" class="meta-badge">Mossa 1</div>
+            </div>
+
+            <!-- Action selector (Own piece vs Neutral Square) -->
+            <div id="piece-selector" class="piece-selector">
+              <button id="btn-piece-own" class="piece-btn active" type="button">
+                <span id="own-icon" class="sym sym-x">✕</span>
+                <span id="own-label">Piazza X</span>
+              </button>
+              <button id="btn-piece-sq" class="piece-btn" type="button">
+                <span class="sym sym-sq">□</span>
+                <span id="sq-label">Disegna □</span>
+              </button>
+            </div>
+
+            <div id="special-banner" class="special-banner hidden"></div>
+
+            <!-- Game Grid -->
+            <div class="board-wrap">
+              <div id="board" class="board" role="grid" aria-label="Griglia di gioco"></div>
+            </div>
+
+            <!-- Live Evaluation Bar -->
+            <div class="eval-row" title="Valutazione euristica istantanea della posizione (X vs O)">
+              <span class="eval-label x-col">X</span>
+              <div class="eval-track">
+                <div id="eval-fill" class="eval-fill" style="width: 50%"></div>
+                <div class="eval-mid"></div>
+              </div>
+              <span class="eval-label o-col">O</span>
+              <span id="eval-text" class="eval-num">0.00</span>
+            </div>
+
+            <!-- Action controls -->
+            <div class="board-actions">
+              <button id="btn-restart" class="btn btn-primary" type="button">Nuova partita</button>
+              <button id="btn-undo" class="btn btn-secondary" type="button">Annulla</button>
+              <button id="btn-hint" class="btn btn-secondary" type="button">Suggerimento AI</button>
+            </div>
+
+            <!-- Pool / Cadence telemetry strip -->
+            <div id="telemetry-strip" class="telemetry-strip"></div>
+          </div>
+        </div>
+
+        <!-- SIDEBAR COLUMN -->
+        <aside class="sidebar-column">
+          <!-- Variant Picker -->
+          <div class="paper-card">
+            <h2 class="card-title">Variante di Gioco</h2>
+            <p class="card-hint">Le varianti in cima sono le migliori scoperte dalle simulazioni (zero dadi, zero gomma).</p>
+
+            <label class="field-label" for="variant-select">Seleziona preset</label>
+            <select id="variant-select" class="select-input"></select>
+
+            <div class="quick-chips" id="quick-chips"></div>
+
+            <details id="custom-lab" class="custom-lab">
+              <summary>⚙️ Personalizza regole (Rule Lab)</summary>
+              <div class="lab-grid">
+                <label>Griglia
+                  <select id="lab-size">
+                    <option value="3">3×3</option>
+                    <option value="4" selected>4×4</option>
+                    <option value="5">5×5</option>
+                  </select>
+                </label>
+                <label>Linea per vincere
+                  <select id="lab-k">
+                    <option value="3">3 in fila</option>
+                    <option value="4" selected>4 in fila</option>
+                  </select>
+                </label>
+                <label>Ruolo di □
+                  <select id="lab-role">
+                    <option value="wildcard">Jolly (≥1 propria pedina)</option>
+                    <option value="wildcard_single" selected>Jolly Singolo (max 1 □/linea)</option>
+                    <option value="wildcard_pure_win">Jolly (+ linea di soli □ vince)</option>
+                    <option value="wall">Muro (blocca entrambi)</option>
+                    <option value="misere_square">Jolly Avvelenato (linea □ = perdi)</option>
+                    <option value="line_clear">Gomma (linea □ si cancella)</option>
+                    <option value="none">Nessuno (Tris classico)</option>
+                  </select>
+                </label>
+                <label>Dove disegnare □
+                  <select id="lab-place">
+                    <option value="empty_only">Solo celle vuote</option>
+                    <option value="overwrite_any" selected>Vuote o sopra X/O</option>
+                    <option value="overwrite_opponent_only">Solo sopra pedina avversaria</option>
+                    <option value="overwrite_opponent">Vuote o sopra avversario</option>
+                  </select>
+                </label>
+                <label>Meccanica scelta □
+                  <select id="lab-mode">
+                    <option value="cadence" selected>Cadenza fissa (ogni N mosse)</option>
+                    <option value="personal_pool">Pool personale (X / O)</option>
+                    <option value="shared_pool">Pool condiviso</option>
+                    <option value="cooldown">Illimitati (no 2 □ di fila)</option>
+                    <option value="die_forced">Dado d6 (3 o 6 = □)</option>
+                  </select>
+                </label>
+                <label id="lab-param-a-wrap">Parametro (N / Pool X / Condivisi)
+                  <input id="lab-param-a" type="number" min="0" max="8" value="4" />
+                </label>
+                <label id="lab-param-b-wrap">Pool O (se personale)
+                  <input id="lab-param-b" type="number" min="0" max="8" value="2" />
+                </label>
+                <label class="checkbox-row">
+                  <input id="lab-nowin" type="checkbox" />
+                  <span>Vietato vincere nel turno del □</span>
+                </label>
+                <label class="checkbox-row">
+                  <input id="lab-center" type="checkbox" />
+                  <span>Centro inizia come □ (3×3 o 5×5)</span>
+                </label>
+              </div>
+              <button id="btn-apply-custom" class="btn btn-primary full-width" type="button">Applica regole custom</button>
+            </details>
+          </div>
+
+          <!-- Opponent & Difficulty -->
+          <div class="paper-card">
+            <h2 class="card-title">Modalità &amp; Avversario</h2>
+            <div class="mode-grid">
+              <label>Modalità
+                <select id="play-mode" class="select-input">
+                  <option value="ai" selected>Umano vs AI</option>
+                  <option value="pvp">2 Giocatori (Locale)</option>
+                  <option value="aivai">AI vs AI (Demo)</option>
+                </select>
+              </label>
+              <label id="human-side-wrap">Tu giochi come
+                <select id="human-side" class="select-input">
+                  <option value="1" selected>X (inizia)</option>
+                  <option value="-1">O (secondo)</option>
+                </select>
+              </label>
+              <label id="ai-diff-wrap">Forza AI
+                <select id="ai-difficulty" class="select-input">
+                  <option value="easy">Facile (Tattico)</option>
+                  <option value="medium">Medio (Alpha-Beta d=2)</option>
+                  <option value="hard" selected>Forte (Alpha-Beta d=3/4)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- Active Rules Summary & Simulation Metrics -->
+          <div class="paper-card rules-card">
+            <div class="rules-header">
+              <h2 id="active-rule-name" class="card-title">Regole Attive</h2>
+              <span id="active-rule-score" class="score-pill">—</span>
+            </div>
+            <p id="active-rule-desc" class="rule-desc"></p>
+            <ul id="active-rule-bullets" class="rule-bullets"></ul>
+            <div id="active-rule-metrics" class="metric-pills"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: RESEARCH & 67 VARIANTS ==================== -->
+    <section id="tab-research" class="tab-panel">
+      <div class="research-grid">
+        <div class="paper-card highlight-card">
+          <h2 class="card-title">Principali Scoperte Computazionali</h2>
+          <div class="insights-columns">
+            <div class="insight-box">
+              <h3>1. Il 3×3 è matematicamente troppo stretto</h3>
+              <p>Il solver esatto (D<sub>4</sub> Alpha-Beta / Expectiminimax) dimostra che <strong>tutte</strong> le varianti deterministiche 3×3 collassano in pareggio forzato o vittoria forzata alla mossa 1. Il dado d6 su 3×3 rompe il pareggio ma azzera l'abilità (Expectiminimax batte un agente 1-ply solo il <strong>40.3%</strong> delle volte).</p>
+            </div>
+            <div class="insight-box">
+              <h3>2. Perché il dado (3/6) delude in abilità</h3>
+              <p>Anche su 4×4 (k=4), il prototipo con dado d6 produce buoni equilibri (50% X / 44% O), ma l'abilità pesa pochissimo: <strong>Alpha-Beta vs Tattico = 50.0%</strong> e <strong>MCTS vs Tattico = 41.7%</strong>. Conferma matematicamente la tua sensazione di partite decise dal caso.</p>
+            </div>
+            <div class="insight-box">
+              <h3>3. La scoperta: Cadenza Fissa &amp; Inquadra Asimmetrico</h3>
+              <p>Sostituire il dado 1/3 con una <strong>cadenza deterministica</strong> (ogni 3ª o 4ª mossa è □) o usare <strong>pool asimmetrici X:1 / O:2 □</strong> che inquadrano pedine avversarie abbatte i pareggi allo <strong>0–12%</strong>, porta l'abilità al <strong>75–93%</strong> e non richiede né dadi né gomma!</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Gallery -->
+        <div class="charts-grid">
+          <figure class="paper-card chart-card">
+            <img src="data/charts/ranking_overview.png" alt="Classifica delle migliori varianti" loading="lazy" />
+            <figcaption>Classifica ludometrica complessiva: le nuove varianti deterministiche superano tutti i prototipi iniziali e i baseline classici.</figcaption>
+          </figure>
+          <figure class="paper-card chart-card">
+            <img src="data/charts/design_space_map.png" alt="Mappa spazio di design 67 varianti" loading="lazy" />
+            <figcaption>Mappa delle 67 varianti: pareggi (asse X) vs squilibrio X/O (asse Y) vs espressività di abilità (colore).</figcaption>
+          </figure>
+          <figure class="paper-card chart-card">
+            <img src="data/charts/mcts_verification.png" alt="Verifica MCTS-UCT" loading="lazy" />
+            <figcaption>Verifica profonda MCTS-UCT sulle 15 finaliste e prototipi: equilibrio X/O e riduzione drastica dei pareggi.</figcaption>
+          </figure>
+          <figure class="paper-card chart-card">
+            <img src="data/charts/rl_learning_curves.png" alt="Curve di apprendimento RL Self-Play" loading="lazy" />
+            <figcaption>Reinforcement Learning (Neural ValueNet + D<sub>4</sub> augmentation): le strategie emergono e migliorano tramite self-play.</figcaption>
+          </figure>
+        </div>
+
+        <!-- Interactive 67-Variant Table -->
+        <div class="paper-card">
+          <div class="table-toolbar">
+            <div>
+              <h2 class="card-title">Esplora tutte le 67 Varianti Simulate</h2>
+              <p class="card-hint">Clicca <strong>Gioca</strong> su qualsiasi variante per caricarla subito sulla scacchiera.</p>
+            </div>
+            <div class="table-filters">
+              <select id="filter-grid" class="select-input compact">
+                <option value="all">Tutte le griglie</option>
+                <option value="3">Solo 3×3</option>
+                <option value="4">Solo 4×4</option>
+                <option value="5">Solo 5×5</option>
+              </select>
+              <select id="filter-cat" class="select-input compact">
+                <option value="all">Tutte le categorie</option>
+                <option value="novel">Solo nuove scoperte</option>
+                <option value="user_prototype">Solo prototipi iniziali</option>
+                <option value="baseline">Solo Tris classici</option>
+              </select>
+              <input id="filter-search" class="text-input compact" type="search" placeholder="Cerca regola..." />
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Variante</th>
+                  <th>Griglia</th>
+                  <th>Score</th>
+                  <th>Pareggi</th>
+                  <th>X / O</th>
+                  <th>Skill (AB vs Tact)</th>
+                  <th>Uso □</th>
+                  <th>Carta&amp;Penna</th>
+                  <th>Solver</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="variants-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Tic-Tac-Square · Progetto di Computational Game Design</span>
+    <span>Motore Python (<code>uv</code>) + Web App statica client-side</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

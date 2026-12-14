@@ -125,7 +125,7 @@ def generate_charts(
     )
     # Sweet spot box: low draw (<25%) AND low bias (<25%)
     ax.axvspan(0, 25, ymin=0, ymax=0.28, color="#2F855A", alpha=0.10)
-    ax.text(2, 4, "ZONA IDEALE\n(pochi pareggi + equilibrio X/O)", color="#22543D", fontsize=8.5, fontweight="bold")
+    ax.text(2, 22, "ZONA IDEALE\n(pochi pareggi + equilibrio)", color="#22543D", fontsize=8, fontweight="bold")
 
     # Annotate top 5 + classic_3x3 + key prototypes
     annotate_ids = {r.variant_id for r in ranked[:5]} | {"classic_3x3", "classic_4x4_k3", "classic_4x4_k4", "proto_3x3_d6_wild"}
@@ -167,10 +167,10 @@ def generate_charts(
         ax.set_yticklabels(names, fontsize=8.5)
         ax.invert_yaxis()
         ax.set_xlabel("Distribuzione Esiti MCTS vs MCTS (%)")
-        ax.set_title("Verifica Profonda MCTS-UCT: Bilanciamento ed Eliminazione del Pareggio", fontweight="bold")
+        ax.set_title("Verifica MCTS-UCT: Bilanciamento ed Eliminazione del Pareggio", fontweight="bold", fontsize=11)
         ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.18), ncol=3)
         plt.tight_layout()
-        plt.savefig(charts_dir / "mcts_verification.png", dpi=160)
+        plt.savefig(charts_dir / "mcts_verification.png", dpi=160, bbox_inches="tight")
         plt.close(fig)
 
     # 4. RL Self-Play Learning Curves
