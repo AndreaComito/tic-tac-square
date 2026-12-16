@@ -169,6 +169,9 @@ export class GravityBoard3D {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (w <= 0 || h <= 0) return;
+    if (this._lastW === w && this._lastH === h) return;
+    this._lastW = w;
+    this._lastH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);

@@ -52,6 +52,13 @@ let prefer3DForGravity = true;
 let board3D = null;
 let board3DFailed = false;
 
+// In-place 2D grid cache (prevents DOM teardown & mobile scroll jumping!)
+let board2DSize = 0;
+let board2DCells = [];
+let board2DCellMoves = [];
+let board2DCellVisualKey = [];
+let board2DHoveredTarget = -1;
+
 // DOM elements
 const elBoard = document.getElementById("board");
 const elBoard3DWrap = document.getElementById("board-3d-wrap");
@@ -300,33 +307,45 @@ function renderAll() {
     }
   }
 
-  // Contextual notice bar
-  elNoticeBar.className = "notice-bar hidden";
+  // Fixed-height contextual status bar (ALWAYS visible -> 0px layout shift!)
+  elNoticeBar.className = "notice-bar";
   if (s.winner === PLAYER_X) {
     elNoticeBar.textContent = "Vittoria di X!";
-    elNoticeBar.classList.remove("hidden");
     elNoticeBar.classList.add("win");
   } else if (s.winner === PLAYER_O) {
     elNoticeBar.textContent = "Vittoria di O!";
-    elNoticeBar.classList.remove("hidden");
     elNoticeBar.classList.add("win");
   } else if (s.winner === 0) {
     elNoticeBar.textContent = "Partita patta — nessuno spazio rimasto.";
-    elNoticeBar.classList.remove("hidden");
     elNoticeBar.classList.add("draw");
   } else if (r.first_move_is_square && s.plies === 0) {
-    elNoticeBar.textContent = "Mossa di apertura: scegli dove posizionare il □ neutro iniziale.";
-    elNoticeBar.classList.remove("hidden");
+    elNoticeBar.textContent = "Apertura: posiziona il □ neutro iniziale.";
   } else if (mustSq && sqMoves.size > 0) {
     if (isStochastic(r) && s.lastRoll) {
       elNoticeBar.textContent = `Lancio (${s.lastRoll.value}): turno □ obbligatorio!`;
     } else {
       elNoticeBar.textContent = `Mossa ${s.plies + 1}: turno □ obbligatorio!`;
     }
-    elNoticeBar.classList.remove("hidden");
   } else if (s.lastCleared.length > 0) {
     elNoticeBar.textContent = `Linea di □ cancellata (${s.lastCleared.length} celle liberate).`;
-    elNoticeBar.classList.remove("hidden");
+  } else {
+    elNoticeBar.classList.add("neutral");
+    const curName = s.currentPlayer === PLAYER_X ? "X" : "O";
+    if (!humanCanAct) {
+      elNoticeBar.textContent = `AI (${curName}) sta calcolando la mossa…`;
+    } else if (selectedPiece === MOVE_SQUARE) {
+      elNoticeBar.textContent =
+        r.square_placement === "overwrite_opponent_only"
+          ? "Tocca una pedina avversaria per inquadrarla con □."
+          : "Scegli dove disegnare il quadrato □.";
+    } else if (r.square_mode === "cadence") {
+      const rem = r.cadence_n - ((s.plies + 1) % r.cadence_n);
+      elNoticeBar.textContent = `Turno di ${curName} · Prossimo □ tra ${rem} ${rem === 1 ? "mossa" : "mosse"}`;
+    } else {
+      elNoticeBar.textContent = r.gravity
+        ? `Turno di ${curName} · Scegli una colonna`
+        : `Turno di ${curName} · Scegli una casella`;
+    }
   }
 
   // Piece switch bar (hide completely if classic Tris with no squares)
@@ -416,22 +435,45 @@ function ensureBoard3DAndSync(ctx) {
   }
 }
 
-function renderBoard2D(s, r, n, humanCanAct, ownMoves, sqMoves) {
-  // Render Board Grid (strictly equal square tracks!)
+function clear2DGravityHover() {
+  if (board2DHoveredTarget !== -1 && board2DCells[board2DHoveredTarget]) {
+    board2DCells[board2DHoveredTarget].classList.remove("gravity-target", "gravity-target-sq");
+  }
+  board2DHoveredTarget = -1;
+}
+
+function ensureBoard2DDOM(n) {
+  if (board2DSize === n && board2DCells.length === n * n) return;
+  board2DSize = n;
+  board2DCells = [];
+  board2DCellMoves = new Array(n * n).fill(null);
+  board2DCellVisualKey = new Array(n * n).fill("");
+  board2DHoveredTarget = -1;
+
   elBoard.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   elBoard.style.gridTemplateRows = `repeat(${n}, minmax(0, 1fr))`;
   elBoard.innerHTML = "";
 
-  const winSet = new Set(s.winningLine || []);
-  const isWallRole = r.square_role === "wall" || r.square_role === "line_clear";
-
-  const cellEls = [];
   for (let i = 0; i < n * n; i++) {
     const cell = document.createElement("button");
     cell.type = "button";
     cell.className = "cell";
     cell.dataset.idx = String(i);
+    board2DCells.push(cell);
+    elBoard.appendChild(cell);
+  }
+}
 
+function renderBoard2D(s, r, n, humanCanAct, ownMoves, sqMoves) {
+  // Update existing cells IN PLACE (zero DOM teardown -> zero mobile scroll jump!)
+  ensureBoard2DDOM(n);
+  clear2DGravityHover();
+
+  const winSet = new Set(s.winningLine || []);
+  const isWallRole = r.square_role === "wall" || r.square_role === "line_clear";
+
+  for (let i = 0; i < n * n; i++) {
+    const cell = board2DCells[i];
     const v = s.board[i];
     const col = i % n;
     const landing = r.gravity ? gravityLandingCell(s.board, n, col) : i;
@@ -445,11 +487,9 @@ function renderBoard2D(s, r, n, humanCanAct, ownMoves, sqMoves) {
         } else if (ownMoves.has(i)) {
           clickMove = [MOVE_OWN, i];
         } else if ((v === PLAYER_X || v === PLAYER_O) && sqMoves.has(i)) {
-          // One-click shortcut to box opponent mark even while in OWN mode
           clickMove = [MOVE_SQUARE, i];
         }
       } else {
-        // MOVE_SQUARE selected
         if (sqMoves.has(i)) {
           clickMove = [MOVE_SQUARE, i];
         } else if (r.gravity && v === EMPTY && landing !== -1 && sqMoves.has(landing)) {
@@ -457,51 +497,41 @@ function renderBoard2D(s, r, n, humanCanAct, ownMoves, sqMoves) {
         }
       }
     }
-
-    if (clickMove) {
-      cell.classList.add("playable");
-      if (clickMove[0] === MOVE_SQUARE && (!r.gravity || clickMove[1] === i)) {
-        cell.classList.add("playable-sq");
-      }
-    }
+    board2DCellMoves[i] = clickMove;
 
     const isLast = s.lastMove && s.lastMove[1] === i;
-    if (isLast) cell.classList.add("last-move");
-    if (winSet.has(i)) cell.classList.add("win-cell");
-    if (hintMove && hintMove[1] === i) cell.classList.add("hint-cell");
-
-    const pop = isLast ? "mark-pop" : "";
-    if (v === PLAYER_X) {
-      cell.innerHTML = svgX(pop);
-    } else if (v === PLAYER_O) {
-      cell.innerHTML = svgO(pop);
-    } else if (v === SQUARE) {
-      cell.classList.add("square-cell");
-      const under = s.boxedUnder[i];
-      let underHtml = "";
-      if (under === PLAYER_X) underHtml = `<div class="under-mark">${svgX()}</div>`;
-      else if (under === PLAYER_O) underHtml = `<div class="under-mark">${svgO()}</div>`;
-      cell.innerHTML = underHtml + svgSquare(isWallRole, pop);
-    }
-
+    const classes = ["cell"];
     if (clickMove) {
-      const targetMove = clickMove;
-      cell.addEventListener("click", () => handleHumanMove(targetMove));
-      if (r.gravity && v === EMPTY && targetMove[1] !== i) {
-        // Highlight actual bottom landing cell when hovering higher in the column
-        cell.addEventListener("mouseenter", () => {
-          const targetEl = cellEls[targetMove[1]];
-          if (targetEl) targetEl.classList.add(targetMove[0] === MOVE_SQUARE ? "gravity-target-sq" : "gravity-target");
-        });
-        cell.addEventListener("mouseleave", () => {
-          const targetEl = cellEls[targetMove[1]];
-          if (targetEl) targetEl.classList.remove("gravity-target", "gravity-target-sq");
-        });
+      classes.push("playable");
+      if (clickMove[0] === MOVE_SQUARE && (!r.gravity || clickMove[1] === i)) {
+        classes.push("playable-sq");
       }
     }
+    if (v === SQUARE) classes.push("square-cell");
+    if (isLast) classes.push("last-move");
+    if (winSet.has(i)) classes.push("win-cell");
+    if (hintMove && hintMove[1] === i) classes.push("hint-cell");
+    cell.className = classes.join(" ");
 
-    cellEls.push(cell);
-    elBoard.appendChild(cell);
+    // Only rewrite cell SVG when its visual content actually changed
+    const under = s.boxedUnder[i];
+    const visKey = `${v}|${under}|${isWallRole ? 1 : 0}`;
+    if (board2DCellVisualKey[i] !== visKey) {
+      board2DCellVisualKey[i] = visKey;
+      const pop = isLast ? "mark-pop" : "";
+      if (v === PLAYER_X) {
+        cell.innerHTML = svgX(pop);
+      } else if (v === PLAYER_O) {
+        cell.innerHTML = svgO(pop);
+      } else if (v === SQUARE) {
+        let underHtml = "";
+        if (under === PLAYER_X) underHtml = `<div class="under-mark">${svgX()}</div>`;
+        else if (under === PLAYER_O) underHtml = `<div class="under-mark">${svgO()}</div>`;
+        cell.innerHTML = underHtml + svgSquare(isWallRole, pop);
+      } else {
+        cell.innerHTML = "";
+      }
+    }
   }
 }
 
@@ -734,6 +764,35 @@ function wireEvents() {
       renderAll();
     });
   });
+
+  // Single delegated handlers on the persistent 2D grid (zero focus/scroll jump!)
+  elBoard.addEventListener("click", (e) => {
+    const cell = e.target.closest(".cell");
+    if (!cell) return;
+    const idx = Number(cell.dataset.idx);
+    const mv = board2DCellMoves[idx];
+    if (mv) {
+      cell.blur();
+      handleHumanMove(mv);
+    }
+  });
+
+  elBoard.addEventListener("pointerover", (e) => {
+    const cell = e.target.closest(".cell");
+    clear2DGravityHover();
+    if (!cell || !gameState || !gameState.rules.gravity) return;
+    const idx = Number(cell.dataset.idx);
+    const mv = board2DCellMoves[idx];
+    if (mv && gameState.board[idx] === EMPTY && mv[1] !== idx) {
+      const targetEl = board2DCells[mv[1]];
+      if (targetEl) {
+        targetEl.classList.add(mv[0] === MOVE_SQUARE ? "gravity-target-sq" : "gravity-target");
+        board2DHoveredTarget = mv[1];
+      }
+    }
+  });
+
+  elBoard.addEventListener("pointerleave", clear2DGravityHover);
 
   document.getElementById("btn-restart").addEventListener("click", () => startNewGame(currentRules));
   document.getElementById("btn-undo").addEventListener("click", undoMove);
